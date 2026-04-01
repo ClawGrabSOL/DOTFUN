@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>dot.fun</title>
+  <link rel="icon" type="image/jpeg" href="logo.jpg"/>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+  <script src="https://unpkg.com/@solana/web3.js@1.95.3/lib/index.iife.min.js"></script>
+  <style>
+    :root {
+      --bg:     #13141f;
+      --bg2:    #1a1b2e;
+      --bg3:    #1f2037;
+      --bg4:    #252640;
+      --border: rgba(255,255,255,0.07);
+      --green:  #4ade80;
+      --green2: #86efac;
+      --green3: #22c55e;
+      --greenDim: rgba(74,222,128,0.1);
+      --greenBorder: rgba(74,222,128,0.25);
+      --text:   #ffffff;
+      --muted:  rgba(255,255,255,0.45);
+      --red:    #f87171;
+      --mono:   'DM Mono', monospace;
+      --sans:   'DM Sans', sans-serif;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: var(--bg); color: var(--text); font-family: var(--sans); min-height: 100vh; }
+
+    /* HEADER */
+    header {
+      position: sticky; top: 0; z-index: 200;
+      background: rgba(19,20,31,0.95);
+      border-bottom: 1px solid var(--border);
+      padding: 0 20px; height: 56px;
+      display: flex; align-items: center; justify-content: space-between;
+      backdrop-filter: blur(12px);
+    }
+    .logo-wrap { display: flex; align-items: center; gap: 10px; text-decoration: none; cursor: pointer; }
+    .logo-img { width: 32px; height: 32px; border-radius: 50%; }
+    .logo-name { font-family: var(--mono); font-size: 18px; font-weight: 500; color: var(--text); }
+    .logo-name b { color: var(--green); }
+    .nav-links { display: flex; gap: 4px; }
+    .nav-link { font-family: var(--mono); font-size: 13px; color: var(--muted); text-decoration: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; transition: all 0.15s; background: none; border: none; }
+    .nav-link:hover, .nav-link.active { color: var(--text); background: var(--bg3); }
+    .header-right { display: flex; align-items: center; gap: 10px; }
+    .network-badge { font-family: var(--mono); font-size: 10px; padding: 4px 10px; border-radius: 4px; background: var(--bg3); border: 1px solid var(--border); color: var(--muted); cursor: pointer; }
+    .network-badge.mainnet { color: var(--green); border-color: var(--greenBorder); }
+    #walletBtn {
+      font-family: var(--mono); font-size: 13px; font-weight: 500;
+      background: var(--greenDim); border: 1px solid var(--greenBorder);
+      color: var(--green); padding: 7px 16px; border-radius: 8px; cursor: pointer; transition: all 0.15s;
+    }
+    #walletBtn:hover { background: rgba(74,222,128,0.2); }
+    #walletBtn.connected { background: var(--bg3); border-color: var(--border); color: var(--text); }
+
+    /* VIEWS */
+    .view { display: none; }
+    .view.active { display: block; }
+
+    /* ── BOARD VIEW ── */
+    .main { max-width: 1280px; margin: 0 auto; padding: 24px 20px; }
+
+    .board-hero {
+      text-align: center; padding: 48px 24px 40px;
+      background: var(--bg2); border: 1px solid var(--border);
+      border-radius: 16px; margin-bottom: 28px; position: relative; overflow: hidden;
+    }
+    .board-hero::before {
+      content: ''; position: absolute; inset: 0;
+      background: radial-gradient(ellipse 60% 80% at 50% 120%, rgba(74,222,128,0.07), transparent);
+    }
+    .board-hero h1 { font-family: var(--mono); font-size: 26px; font-weight: 500; margin-bottom: 8px; position: relative; }
+    .board-hero h1 b { color: var(--green); }
+    .board-hero p { font-size: 14px; color: var(--muted); margin-bottom: 24px; position: relative; }
+    .btn-create {
+      display: inline-flex; align-items: center; gap: 8px;
+      font-family: var(--mono); font-size: 15px; font-weight: 500;
+      background: var(--green3); color: #000; border: none;
+      padding: 12px 32px; border-radius: 10px; cursor: pointer; transition: all 0.15s; position: relative;
+    }
+    .btn-create:hover { background: var(--green); transform: scale(1.02); box-shadow: 0 0 28px rgba(74,222,128,0.35); }
+
+    /* EMPTY STATE */
+    .empty-state { text-align: center; padding: 80px 24px; }
+    .empty-dot { width: 80px; height: 80px; border-radius: 50%; background: var(--greenDim); border: 2px solid var(--greenBorder); margin: 0 auto 20px; display: flex; align-items: center; justify-content: center; font-size: 36px; }
+    .empty-state h3 { font-family: var(--mono); font-size: 18px; margin-bottom: 8px; }
+    .empty-state p { font-size: 14px; color: var(--muted); margin-bottom: 24px; }
+
+    /* TOKEN GRID */
+    .toolbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; gap: 12px; flex-wrap: wrap; }
+    .tabs { display: flex; gap: 4px; background: var(--bg2); border: 1px solid var(--border); border-radius: 10px; padding: 4px; }
+    .tab { font-family: var(--mono); font-size: 12px; padding: 6px 14px; border-radius: 7px; cursor: pointer; color: var(--muted); transition: all 0.15s; border: none; background: transparent; }
+    .tab.active { background: var(--bg4); color: var(--text); }
+    .search { background: var(--bg2); border: 1px solid var(--border); color: var(--text); font-family: var(--mono); font-size: 13px; padding: 8px 14px; border-radius: 8px; outline: none; width: 240px; }
+    .search::placeholder { color: var(--muted); }
+    .search:focus { border-color: var(--greenBorder); }
+
+    .token-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+    .token-card { background: var(--bg2); border: 1px solid var(--border); border-radius: 12px; padding: 14px; cursor: pointer; transition: all 0.15s; display: flex; flex-direction: column; gap: 10px; text-decoration: none; color: var(--text); }
+    .token-card:hover { border-color: var(--greenBorder); background: var(--bg3); transform: translateY(-2px); }
+    .token-card-top { display: flex; gap: 10px; align-items: flex-start; }
+    .token-img { width: 56px; height: 56px; border-radius: 8px; object-fit: cover; flex-shrink: 0; background: var(--bg4); }
+    .token-info { flex: 1; min-width: 0; }
+    .token-name { font-weight: 700; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .token-ticker { font-family: var(--mono); font-size: 11px; color: var(--green); margin-top: 2px; }
+    .token-desc { font-size: 12px; color: var(--muted); line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .token-meta { display: flex; align-items: center; justify-content: space-between; }
+    .token-mcap { font-family: var(--mono); font-size: 12px; }
+    .token-mcap span { color: var(--green); font-weight: 500; }
+    .token-age { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+    .progress-label { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 10px; color: var(--muted); margin-bottom: 4px; }
+    .progress-track { height: 4px; background: var(--bg4); border-radius: 2px; overflow: hidden; }
+    .progress-bar { height: 100%; background: linear-gradient(90deg, var(--green3), var(--green)); border-radius: 2px; }
+    .token-creator { font-family: var(--mono); font-size: 10px; color: var(--muted); }
+    .token-creator span { color: var(--green2); }
+
+    /* ── CREATE VIEW ── */
+    #createView { max-width: 600px; margin: 0 auto; padding: 32px 20px 60px; }
+    .create-header { display: flex; align-items: center; gap: 12px; margin-bottom: 28px; }
+    .back-btn { background: var(--bg2); border: 1px solid var(--border); color: var(--muted); font-family: var(--mono); font-size: 13px; padding: 7px 14px; border-radius: 8px; cursor: pointer; transition: all 0.15s; }
+    .back-btn:hover { color: var(--text); border-color: var(--greenBorder); }
+    .create-header h2 { font-family: var(--mono); font-size: 20px; font-weight: 500; }
+
+    .form-card { background: var(--bg2); border: 1px solid var(--border); border-radius: 16px; padding: 28px; }
+    .form-group { margin-bottom: 20px; }
+    .form-group label { display: block; font-family: var(--mono); font-size: 12px; color: var(--muted); margin-bottom: 8px; letter-spacing: 0.05em; }
+    .form-group label span { color: var(--red); }
+    .form-input {
+      width: 100%; background: var(--bg3); border: 1px solid var(--border);
+      color: var(--text); font-family: var(--sans); font-size: 15px;
+      padding: 11px 14px; border-radius: 8px; outline: none; transition: border-color 0.15s;
+    }
+    .form-input::placeholder { color: rgba(255,255,255,0.2); }
+    .form-input:focus { border-color: var(--greenBorder); }
+    textarea.form-input { resize: vertical; min-height: 90px; line-height: 1.5; font-family: var(--sans); }
+    .ticker-wrap { position: relative; }
+    .ticker-prefix { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); font-family: var(--mono); font-size: 15px; color: var(--green); pointer-events: none; }
+    .ticker-wrap .form-input { padding-left: 30px; font-family: var(--mono); text-transform: uppercase; }
+
+    /* IMAGE UPLOAD */
+    .img-upload-area {
+      border: 2px dashed var(--border); border-radius: 12px;
+      padding: 28px; text-align: center; cursor: pointer; transition: all 0.2s;
+      background: var(--bg3); position: relative;
+    }
+    .img-upload-area:hover, .img-upload-area.drag { border-color: var(--greenBorder); background: var(--greenDim); }
+    .img-upload-area input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+    .img-upload-area .upload-icon { font-size: 32px; margin-bottom: 8px; }
+    .img-upload-area p { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+    .img-upload-area p b { color: var(--green); }
+    .img-preview-wrap { position: relative; display: inline-block; }
+    .img-preview { width: 100px; height: 100px; border-radius: 12px; object-fit: cover; border: 2px solid var(--greenBorder); }
+    .img-remove { position: absolute; top: -8px; right: -8px; width: 22px; height: 22px; background: var(--red); border-radius: 50%; border: none; cursor: pointer; color: #fff; font-size: 12px; display: flex; align-items: center; justify-content: center; }
+
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .links-section { background: var(--bg3); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+    .links-section-label { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-bottom: 14px; letter-spacing: 0.05em; }
+    .link-group { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+    .link-group:last-child { margin-bottom: 0; }
+    .link-icon { font-size: 16px; width: 28px; text-align: center; flex-shrink: 0; }
+
+    .cost-box { background: var(--bg3); border: 1px solid var(--greenBorder); border-radius: 10px; padding: 14px 16px; margin-bottom: 20px; }
+    .cost-row { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 12px; padding: 4px 0; }
+    .cost-row .cost-lbl { color: var(--muted); }
+    .cost-row .cost-val { color: var(--text); }
+    .cost-row.total { border-top: 1px solid var(--border); margin-top: 6px; padding-top: 10px; }
+    .cost-row.total .cost-val { color: var(--green); font-weight: 700; }
+
+    .btn-submit {
+      width: 100%; padding: 14px; font-family: var(--mono); font-size: 15px; font-weight: 500;
+      background: var(--green3); color: #000; border: none; border-radius: 10px;
+      cursor: pointer; transition: all 0.15s;
+    }
+    .btn-submit:hover:not(:disabled) { background: var(--green); box-shadow: 0 0 28px rgba(74,222,128,0.3); }
+    .btn-submit:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* STATUS MESSAGES */
+    .status-msg { display: none; align-items: center; gap: 10px; padding: 12px 16px; border-radius: 8px; font-family: var(--mono); font-size: 13px; margin-bottom: 16px; }
+    .status-msg.show { display: flex; }
+    .status-msg.info { background: var(--greenDim); border: 1px solid var(--greenBorder); color: var(--green); }
+    .status-msg.error { background: rgba(248,113,113,0.1); border: 1px solid rgba(248,113,113,0.3); color: var(--red); }
+    .status-msg.loading { background: var(--bg3); border: 1px solid var(--border); color: var(--muted); }
+    .spinner { width: 16px; height: 16px; border: 2px solid rgba(255,255,255,0.15); border-top-color: var(--green); border-radius: 50%; animation: spin 0.7s linear infinite; flex-shrink: 0; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── TOKEN DETAIL VIEW ── */
+    #tokenView { max-width: 900px; margin: 0 auto; padding: 28px 20px 60px; }
+    .token-detail-header { display: flex; gap: 20px; align-items: flex-start; margin-bottom: 28px; flex-wrap: wrap; }
+    .token-detail-img { width: 96px; height: 96px; border-radius: 14px; object-fit: cover; flex-shrink: 0; background: var(--bg4); }
+    .token-detail-info { flex: 1; }
+    .token-detail-name { font-size: 28px; font-weight: 700; margin-bottom: 4px; }
+    .token-detail-ticker { font-family: var(--mono); font-size: 15px; color: var(--green); margin-bottom: 8px; }
+    .token-detail-desc { font-size: 14px; color: var(--muted); line-height: 1.6; margin-bottom: 12px; }
+    .token-links { display: flex; gap: 8px; flex-wrap: wrap; }
+    .token-link-btn { font-family: var(--mono); font-size: 12px; padding: 5px 12px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg3); color: var(--muted); text-decoration: none; transition: all 0.15s; }
+    .token-link-btn:hover { color: var(--text); border-color: var(--greenBorder); }
+    .token-detail-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 24px; }
+    .detail-stat { background: var(--bg2); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+    .detail-stat-val { font-family: var(--mono); font-size: 20px; font-weight: 500; color: var(--green); }
+    .detail-stat-lbl { font-family: var(--mono); font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin-top: 4px; }
+    .mint-box { background: var(--bg2); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-bottom: 24px; }
+    .mint-box-label { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-bottom: 8px; }
+    .mint-addr { font-family: var(--mono); font-size: 13px; color: var(--green2); word-break: break-all; }
+    .mint-actions { display: flex; gap: 8px; margin-top: 10px; }
+    .mint-action-btn { font-family: var(--mono); font-size: 11px; padding: 5px 12px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg3); color: var(--muted); cursor: pointer; transition: all 0.15s; text-decoration: none; }
+    .mint-action-btn:hover { color: var(--text); border-color: var(--greenBorder); }
+
+    /* WALLET MODAL */
+    .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 1000; align-items: center; justify-content: center; backdrop-filter: blur(4px); }
+    .modal-overlay.show { display: flex; }
+    .modal { background: var(--bg2); border: 1px solid var(--border); border-radius: 16px; padding: 28px; width: 360px; max-width: 90vw; }
+    .modal h3 { font-family: var(--mono); font-size: 16px; margin-bottom: 20px; }
+    .wallet-option { display: flex; align-items: center; gap: 12px; padding: 14px 16px; background: var(--bg3); border: 1px solid var(--border); border-radius: 10px; cursor: pointer; transition: all 0.15s; margin-bottom: 10px; }
+    .wallet-option:hover { border-color: var(--greenBorder); }
+    .wallet-option-icon { width: 36px; height: 36px; border-radius: 8px; }
+    .wallet-option-name { font-weight: 600; font-size: 15px; }
+    .wallet-option-status { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+    .modal-close { width: 100%; padding: 10px; font-family: var(--mono); font-size: 13px; background: transparent; border: 1px solid var(--border); color: var(--muted); border-radius: 8px; cursor: pointer; margin-top: 8px; }
+    .modal-close:hover { color: var(--text); }
+
+    footer { border-top: 1px solid var(--border); padding: 28px 20px; text-align: center; margin-top: 40px; }
+    footer p { font-family: var(--mono); font-size: 11px; color: rgba(255,255,255,0.2); }
+
+    @media(max-width:600px){ .nav-links{display:none;} .token-detail-stats{grid-template-columns:1fr 1fr;} .form-row{grid-template-columns:1fr;} }
+  </style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="logo-wrap" onclick="showView('board')">
+    <img class="logo-img" src="logo.jpg" alt="dot.fun"/>
+    <span class="logo-name">dot<b>.fun</b></span>
+  </div>
+  <nav class="nav-links">
+    <button class="nav-link active" onclick="showView('board')">board</button>
+    <button class="nav-link" onclick="showView('create')">create coin</button>
+    <button class="nav-link" onclick="showPortfolio()">portfolio</button>
+  </nav>
+  <div class="header-right">
+    <span class="network-badge mainnet" id="networkBadge">mainnet</span>
+    <button id="walletBtn" onclick="openWalletModal()">connect wallet</button>
+  </div>
+</header>
+
+<!-- BOARD VIEW -->
+<div id="boardView" class="view active">
+  <div class="main">
+    <div class="board-hero">
+      <h1>launch a coin <b>[in seconds]</b></h1>
+      <p>no presales. no team allocation. every coin is a fair launch.</p>
+      <button class="btn-create" onclick="showView('create')">
+        <span>●</span> start a new coin
+      </button>
+    </div>
+
+    <div class="toolbar" id="boardToolbar" style="display:none;">
+      <div class="tabs">
+        <button class="tab active">🕐 new</button>
+        <button class="tab">🔥 trending</button>
+        <button class="tab">🎓 graduating</button>
+      </div>
+      <input class="search" type="text" placeholder="search tokens..." oninput="filterTokens(this.value)"/>
+    </div>
+
+    <div id="tokenGridWrap">
+      <div class="empty-state" id="emptyState">
+        <div class="empty-dot">●</div>
+        <h3>no coins yet</h3>
+        <p>be the first to launch a coin on dot.fun</p>
+        <button class="btn-create" onclick="showView('create')">
+          <span>●</span> start a new coin
+        </button>
+      </div>
+      <div class="token-grid" id="tokenGrid" style="display:none;"></div>
+    </div>
+  </div>
+</div>
+
+<!-- CREATE VIEW -->
+<div id="createView" class="view">
+  <div class="create-header">
+    <button class="back-btn" onclick="showView('board')">← back</button>
+    <h2>create a new coin</h2>
+  </div>
+
+  <div id="createStatus" class="status-msg"></div>
+
+  <div class="form-card">
+    <div class="form-group">
+      <label>TOKEN IMAGE <span>*</span></label>
+      <div class="img-upload-area" id="uploadArea" onclick="document.getElementById('imgInput').click()">
+        <input type="file" id="imgInput" accept="image/*" style="display:none" onchange="handleImageUpload(event)"/>
+        <div id="uploadPlaceholder">
+          <div class="upload-icon">🖼️</div>
+          <p><b>click to upload</b> or drag and drop</p>
+          <p style="margin-top:4px;">PNG, JPG, GIF up to 10MB</p>
+        </div>
+        <div id="uploadPreview" style="display:none;">
+          <div class="img-preview-wrap">
+            <img id="previewImg" class="img-preview" src="" alt="preview"/>
+            <button class="img-remove" onclick="removeImage(event)">×</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label>TOKEN NAME <span>*</span></label>
+        <input class="form-input" id="tokenName" type="text" placeholder="e.g. Moon Cat" maxlength="32"/>
+      </div>
+      <div class="form-group">
+        <label>TICKER <span>*</span></label>
+        <div class="ticker-wrap">
+          <span class="ticker-prefix">$</span>
+          <input class="form-input" id="tokenTicker" type="text" placeholder="MOONCAT" maxlength="10" oninput="this.value=this.value.toUpperCase().replace(/[^A-Z0-9]/g,'')"/>
+        </div>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>DESCRIPTION</label>
+      <textarea class="form-input" id="tokenDesc" placeholder="tell the world what this coin is about..."></textarea>
+    </div>
+
+    <div class="form-group">
+      <div class="links-section">
+        <div class="links-section-label">LINKS (optional)</div>
+        <div class="link-group">
+          <span class="link-icon">🌐</span>
+          <input class="form-input" id="linkWebsite" type="url" placeholder="https://yourwebsite.com" style="flex:1;"/>
+        </div>
+        <div class="link-group">
+          <span class="link-icon">𝕏</span>
+          <input class="form-input" id="linkTwitter" type="url" placeholder="https://x.com/yourtoken" style="flex:1;"/>
+        </div>
+        <div class="link-group">
+          <span class="link-icon">✈️</span>
+          <input class="form-input" id="linkTelegram" type="url" placeholder="https://t.me/yourtoken" style="flex:1;"/>
+        </div>
+      </div>
+    </div>
+
+    <div class="cost-box">
+      <div class="cost-row"><span class="cost-lbl">mint account</span><span class="cost-val">~0.00144 SOL</span></div>
+      <div class="cost-row"><span class="cost-lbl">token account</span><span class="cost-val">~0.00203 SOL</span></div>
+      <div class="cost-row"><span class="cost-lbl">network fee</span><span class="cost-val">~0.000005 SOL</span></div>
+      <div class="cost-row total"><span class="cost-lbl">TOTAL COST</span><span class="cost-val">~0.004 SOL</span></div>
+    </div>
+
+    <button class="btn-submit" id="createBtn" onclick="createToken()">
+      create coin
+    </button>
+  </div>
+
+  <footer><p>© 2025 dot.fun — fair launches only · not financial advice</p></footer>
+</div>
+
+<!-- TOKEN DETAIL VIEW -->
+<div id="tokenView" class="view">
+  <div class="create-header">
+    <button class="back-btn" onclick="showView('board')">← back to board</button>
+  </div>
+  <div id="tokenDetailContent"></div>
+</div>
+
+<!-- WALLET MODAL -->
+<div class="modal-overlay" id="walletModal">
+  <div class="modal">
+    <h3>connect wallet</h3>
+    <div class="wallet-option" onclick="connectPhantom()">
+      <img class="wallet-option-icon" src="https://raw.githubusercontent.com/solana-labs/wallet-adapter/master/packages/wallets/phantom/src/icon.png" onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 40 40%22><rect width=%2240%22 height=%2240%22 rx=%228%22 fill=%22%234E44CE%22/><text y=%2228%22 x=%228%22 font-size=%2224%22>👻</text></svg>'" alt="Phantom"/>
+      <div>
+        <div class="wallet-option-name">Phantom</div>
+        <div class="wallet-option-status" id="phantomStatus">checking...</div>
+      </div>
+    </div>
+    <button class="modal-close" onclick="closeWalletModal()">cancel</button>
+  </div>
+</div>
+
+<script>
+// ─── STATE ───
+let walletPubkey = null;
+let imageDataUrl = null;
+let tokens = JSON.parse(localStorage.getItem('dotfun_tokens') || '[]');
+
+const {
+  Connection, PublicKey, Keypair, Transaction, TransactionInstruction,
+  SystemProgram, SYSVAR_RENT_PUBKEY, sendAndConfirmTransaction, LAMPORTS_PER_SOL
+} = solanaWeb3;
+
+const TOKEN_PROGRAM_ID         = new PublicKey('TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA');
+const ASSOCIATED_TOKEN_PROGRAM = new PublicKey('ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJe1bRS');
+const METADATA_PROGRAM_ID      = new PublicKey('metaqbxxUerdq28cj1RbAWkYQm3ybzjb6a8bt518x1s');
+const MINT_SIZE = 82;
+
+const RPC = 'https://api.mainnet-beta.solana.com';
+let connection = new Connection(RPC, 'confirmed');
+
+// ─── VIEW ROUTER ───
+function showView(view) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+  if (view === 'board')  { document.getElementById('boardView').classList.add('active'); document.querySelectorAll('.nav-link')[0].classList.add('active'); renderBoard(); }
+  if (view === 'create') {
+    if (!walletPubkey) { openWalletModal(); return; }
+    document.getElementById('createView').classList.add('active');
+    document.querySelectorAll('.nav-link')[1].classList.add('active');
+  }
+  if (view === 'token')  { document.getElementById('tokenView').classList.add('active'); }
+  window.scrollTo(0, 0);
+}
+
+// ─── WALLET ───
+function openWalletModal() {
+  document.getElementById('walletModal').classList.add('show');
+  const phantom = window.solana;
+  document.getElementById('phantomStatus').textContent =
+    phantom?.isPhantom ? 'detected — click to connect' : 'not installed — visit phantom.app';
+}
+function closeWalletModal() { document.getElementById('walletModal').classList.remove('show'); }
+
+async function connectPhantom() {
+  const phantom = window.solana;
+  if (!phantom?.isPhantom) {
+    window.open('https://phantom.app/', '_blank');
+    return;
+  }
+  try {
+    const resp = await phantom.connect();
+    walletPubkey = resp.publicKey;
+    const short = walletPubkey.toString().slice(0,4) + '...' + walletPubkey.toString().slice(-4);
+    const btn = document.getElementById('walletBtn');
+    btn.textContent = short;
+    btn.classList.add('connected');
+    closeWalletModal();
+    showView('create');
+  } catch(e) {
+    alert('Connection rejected.');
+  }
+}
+
+function showPortfolio() {
+  if (!walletPubkey) { openWalletModal(); return; }
+  const mine = tokens.filter(t => t.creator === walletPubkey.toString());
+  if (!mine.length) { alert('No coins created from this wallet yet.'); return; }
+  showView('board');
+}
+
+// ─── IMAGE UPLOAD ───
+function handleImageUpload(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  if (file.size > 10 * 1024 * 1024) { showStatus('Image must be under 10MB', 'error'); return; }
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    imageDataUrl = ev.target.result;
+    document.getElementById('uploadPlaceholder').style.display = 'none';
+    document.getElementById('uploadPreview').style.display = 'block';
+    document.getElementById('previewImg').src = imageDataUrl;
+  };
+  reader.readAsDataURL(file);
+}
+function removeImage(e) {
+  e.stopPropagation();
+  imageDataUrl = null;
+  document.getElementById('uploadPlaceholder').style.display = 'block';
+  document.getElementById('uploadPreview').style.display = 'none';
+  document.getElementById('imgInput').value = '';
+}
+
+// Drag & drop
+const uploadArea = document.getElementById('uploadArea');
+uploadArea.addEventListener('dragover', e => { e.preventDefault(); uploadArea.classList.add('drag'); });
+uploadArea.addEventListener('dragleave', () => uploadArea.classList.remove('drag'));
+uploadArea.addEventListener('drop', e => {
+  e.preventDefault();
+  uploadArea.classList.remove('drag');
+  const file = e.dataTransfer.files[0];
+  if (file && file.type.startsWith('image/')) {
+    const dt = new DataTransfer();
+    dt.items.add(file);
+    document.getElementById('imgInput').files = dt.files;
+    handleImageUpload({ target: { files: [file] } });
+  }
+});
+
+// ─── STATUS MESSAGES ───
+function showStatus(msg, type = 'info', spinner = false) {
+  const el = document.getElementById('createStatus');
+  el.className = `status-msg show ${type}`;
+  el.innerHTML = (spinner ? '<div class="spinner"></div>' : '') + `<span>${msg}</span>`;
+}
+function hideStatus() {
+  document.getElementById('createStatus').className = 'status-msg';
+}
+
+// ─── TOKEN CREATION ───
+async function createToken() {
+  const name    = document.getElementById('tokenName').value.trim();
+  const ticker  = document.getElementById('tokenTicker').value.trim().toUpperCase();
+  const desc    = document.getElementById('tokenDesc').value.trim();
+  const website = document.getElementById('linkWebsite').value.trim();
+  const twitter = document.getElementById('linkTwitter').value.trim();
+  const telegram= document.getElementById('linkTelegram').value.trim();
+
+  if (!name)    { showStatus('Token name is required', 'error'); return; }
+  if (!ticker)  { showStatus('Ticker is required', 'error'); return; }
+  if (!imageDataUrl) { showStatus('Please upload a token image', 'error'); return; }
+  if (!walletPubkey) { openWalletModal(); return; }
+
+  const btn = document.getElementById('createBtn');
+  btn.disabled = true;
+  btn.textContent = 'creating...';
+
+  try {
+    // ── Step 1: Create mint keypair ──
+    showStatus('Generating mint keypair...', 'loading', true);
+    const mintKp = Keypair.generate();
+
+    // ── Step 2: Get rent exemption ──
+    showStatus('Fetching rent...', 'loading', true);
+    const rentLamports = await connection.getMinimumBalanceForRentExemption(MINT_SIZE);
+
+    // ── Step 3: Derive ATA ──
+    const [ata] = await PublicKey.findProgramAddress(
+      [walletPubkey.toBuffer(), TOKEN_PROGRAM_ID.toBuffer(), mintKp.publicKey.toBuffer()],
+      ASSOCIATED_TOKEN_PROGRAM
+    );
+
+    // ── Step 4: Build InitializeMint instruction ──
+    // Layout: [tag(1), decimals(1), mint_authority(32), freeze_option(1), freeze_authority(32)]
+    const initMintData = Buffer.alloc(67);
+    initMintData.writeUInt8(0, 0);  // InitializeMint tag
+    initMintData.writeUInt8(6, 1);  // 6 decimals
+    walletPubkey.toBuffer().copy(initMintData, 2);   // mint authority
+    initMintData.writeUInt8(0, 34); // no freeze authority
+
+    const createMintAccIx = SystemProgram.createAccount({
+      fromPubkey: walletPubkey,
+      newAccountPubkey: mintKp.publicKey,
+      lamports: rentLamports,
+      space: MINT_SIZE,
+      programId: TOKEN_PROGRAM_ID,
+    });
+
+    const initMintIx = new TransactionInstruction({
+      keys: [
+        { pubkey: mintKp.publicKey,   isSigner: false, isWritable: true },
+        { pubkey: SYSVAR_RENT_PUBKEY, isSigner: false, isWritable: false },
+      ],
+      programId: TOKEN_PROGRAM_ID,
+      data: initMintData,
+    });
+
+    // ── Step 5: Create ATA instruction ──
+    const createAtaIx = new TransactionInstruction({
+      keys: [
+        { pubkey: walletPubkey,       isSigner: true,  isWritable: true },
+        { pubkey: ata,                isSigner: false, isWritable: true },
+        { pubkey: walletPubkey,       isSigner: false, isWritable: false },
+        { pubkey: mintKp.publicKey,   isSigner: false, isWritable: false },
+        { pubkey: SystemProgram.programId, isSigner: false, isWritable: false },
+        { pubkey: TOKEN_PROGRAM_ID,   isSigner: false, isWritable: false },
+        { pubkey: SYSVAR_RENT_PUBKEY, isSigner: false, isWritable: false },
+      ],
+      programId: ASSOCIATED_TOKEN_PROGRAM,
+      data: Buffer.alloc(0),
+    });
+
+    // ── Step 6: MintTo instruction (1B tokens with 6 decimals) ──
+    // Layout: [tag(1), amount(8 LE)]
+    const mintToData = Buffer.alloc(9);
+    mintToData.writeUInt8(7, 0); // MintTo tag
+    const supply = BigInt(1_000_000_000) * BigInt(10 ** 6);
+    mintToData.writeBigUInt64LE(supply, 1);
+
+    const mintToIx = new TransactionInstruction({
+      keys: [
+        { pubkey: mintKp.publicKey, isSigner: false, isWritable: true },
+        { pubkey: ata,              isSigner: false, isWritable: true },
+        { pubkey: walletPubkey,     isSigner: true,  isWritable: false },
+      ],
+      programId: TOKEN_PROGRAM_ID,
+      data: mintToData,
+    });
+
+    // ── Step 7: Build & sign transaction ──
+    showStatus('Please approve the transaction in Phantom...', 'info', true);
+
+    const { blockhash } = await connection.getLatestBlockhash('confirmed');
+    const tx = new Transaction();
+    tx.recentBlockhash = blockhash;
+    tx.feePayer = walletPubkey;
+    tx.add(createMintAccIx, initMintIx, createAtaIx, mintToIx);
+    tx.partialSign(mintKp);
+
+    const signedTx = await window.solana.signTransaction(tx);
+
+    // ── Step 8: Send ──
+    showStatus('Sending transaction...', 'loading', true);
+    const raw = signedTx.serialize();
+    const sig = await connection.sendRawTransaction(raw, { skipPreflight: false });
+
+    showStatus(`Confirming transaction...`, 'loading', true);
+    await connection.confirmTransaction(sig, 'confirmed');
+
+    // ── Step 9: Save token to localStorage ──
+    const token = {
+      mint: mintKp.publicKey.toString(),
+      name, ticker, desc,
+      image: imageDataUrl,
+      links: { website, twitter, telegram },
+      creator: walletPubkey.toString(),
+      txSig: sig,
+      createdAt: Date.now(),
+      supply: '1,000,000,000',
+      decimals: 6,
+    };
+    tokens.unshift(token);
+    localStorage.setItem('dotfun_tokens', JSON.stringify(tokens));
+
+    // ── Done ──
+    showStatus(`✓ ${name} ($${ticker}) launched! Mint: ${mintKp.publicKey.toString().slice(0,8)}...`, 'info');
+    btn.textContent = 'coin created! 🎉';
+
+    setTimeout(() => {
+      openTokenView(token.mint);
+    }, 1500);
+
+  } catch (err) {
+    console.error(err);
+    const msg = err.message || String(err);
+    if (msg.includes('User rejected')) {
+      showStatus('Transaction rejected in wallet.', 'error');
+    } else {
+      showStatus('Error: ' + msg.slice(0, 120), 'error');
+    }
+    btn.disabled = false;
+    btn.textContent = 'create coin';
+  }
+}
+
+// ─── BOARD RENDER ───
+function renderBoard() {
+  const grid = document.getElementById('tokenGrid');
+  const empty = document.getElementById('emptyState');
+  const toolbar = document.getElementById('boardToolbar');
+
+  if (!tokens.length) {
+    empty.style.display = 'block';
+    grid.style.display = 'none';
+    toolbar.style.display = 'none';
+    return;
+  }
+
+  empty.style.display = 'none';
+  grid.style.display = 'grid';
+  toolbar.style.display = 'flex';
+  renderTokenCards(tokens);
+}
+
+function renderTokenCards(list) {
+  const grid = document.getElementById('tokenGrid');
+  grid.innerHTML = list.map(t => `
+    <div class="token-card" onclick="openTokenView('${t.mint}')">
+      <div class="token-card-top">
+        <img class="token-img" src="${t.image}" alt="${t.name}" onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 56 56%22><rect width=%2256%22 height=%2256%22 fill=%22%23252640%22/></svg>'"/>
+        <div class="token-info">
+          <div class="token-name">${e(t.name)}</div>
+          <div class="token-ticker">$${e(t.ticker)}</div>
+        </div>
+      </div>
+      <div class="token-desc">${e(t.desc || 'No description.')}</div>
+      <div class="progress-label"><span>bonding curve</span><span style="color:var(--green)">0%</span></div>
+      <div class="progress-track"><div class="progress-bar" style="width:0%"></div></div>
+      <div class="token-meta">
+        <div class="token-mcap">mcap: <span>just launched</span></div>
+        <div class="token-age">${timeAgo(t.createdAt)}</div>
+      </div>
+      <div class="token-creator">created by <span>${t.creator.slice(0,4)}...${t.creator.slice(-4)}</span></div>
+    </div>
+  `).join('');
+}
+
+function filterTokens(q) {
+  const filtered = tokens.filter(t =>
+    t.name.toLowerCase().includes(q.toLowerCase()) ||
+    t.ticker.toLowerCase().includes(q.toLowerCase())
+  );
+  renderTokenCards(filtered);
+}
+
+// ─── TOKEN DETAIL ───
+function openTokenView(mint) {
+  const t = tokens.find(x => x.mint === mint);
+  if (!t) return;
+  showView('token');
+  document.getElementById('tokenDetailContent').innerHTML = `
+    <div class="token-detail-header">
+      <img class="token-detail-img" src="${t.image}" alt="${t.name}"/>
+      <div class="token-detail-info">
+        <div class="token-detail-name">${e(t.name)}</div>
+        <div class="token-detail-ticker">$${e(t.ticker)}</div>
+        <div class="token-detail-desc">${e(t.desc || 'No description.')}</div>
+        <div class="token-links">
+          ${t.links.website ? `<a class="token-link-btn" href="${t.links.website}" target="_blank">🌐 website</a>` : ''}
+          ${t.links.twitter ? `<a class="token-link-btn" href="${t.links.twitter}" target="_blank">𝕏 twitter</a>` : ''}
+          ${t.links.telegram ? `<a class="token-link-btn" href="${t.links.telegram}" target="_blank">✈️ telegram</a>` : ''}
+        </div>
+      </div>
+    </div>
+    <div class="token-detail-stats">
+      <div class="detail-stat"><div class="detail-stat-val">$0</div><div class="detail-stat-lbl">market cap</div></div>
+      <div class="detail-stat"><div class="detail-stat-val">${t.supply}</div><div class="detail-stat-lbl">total supply</div></div>
+      <div class="detail-stat"><div class="detail-stat-val">1</div><div class="detail-stat-lbl">holders</div></div>
+      <div class="detail-stat"><div class="detail-stat-val">0%</div><div class="detail-stat-lbl">bonding curve</div></div>
+    </div>
+    <div class="mint-box">
+      <div class="mint-box-label">MINT ADDRESS</div>
+      <div class="mint-addr">${t.mint}</div>
+      <div class="mint-actions">
+        <button class="mint-action-btn" onclick="navigator.clipboard.writeText('${t.mint}').then(()=>this.textContent='copied!').catch(()=>{})">📋 copy</button>
+        <a class="mint-action-btn" href="https://solscan.io/token/${t.mint}" target="_blank">🔍 solscan</a>
+        <a class="mint-action-btn" href="https://explorer.solana.com/address/${t.mint}" target="_blank">🌐 explorer</a>
+        <a class="mint-action-btn" href="https://solscan.io/tx/${t.txSig}" target="_blank">📄 tx</a>
+      </div>
+    </div>
+  `;
+}
+
+// ─── HELPERS ───
+function e(str) {
+  if (!str) return '';
+  return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function timeAgo(ts) {
+  const s = Math.floor((Date.now() - ts) / 1000);
+  if (s < 60) return 'just now';
+  if (s < 3600) return Math.floor(s/60) + 'm ago';
+  if (s < 86400) return Math.floor(s/3600) + 'h ago';
+  return Math.floor(s/86400) + 'd ago';
+}
+
+// ─── INIT ───
+renderBoard();
+
+// Auto-reconnect Phantom if already connected
+if (window.solana?.isPhantom) {
+  window.solana.connect({ onlyIfTrusted: true }).then(resp => {
+    if (resp?.publicKey) {
+      walletPubkey = resp.publicKey;
+      const short = walletPubkey.toString().slice(0,4) + '...' + walletPubkey.toString().slice(-4);
+      const btn = document.getElementById('walletBtn');
+      btn.textContent = short;
+      btn.classList.add('connected');
+    }
+  }).catch(() => {});
+}
+</script>
+</body>
+</html>
